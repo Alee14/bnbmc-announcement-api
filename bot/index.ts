@@ -4,7 +4,7 @@ import { writeFileSync, mkdirSync, rmSync } from 'fs';
 import { marked } from 'marked';
 import { Database } from "bun:sqlite";
 
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent] });
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMessageReactions] });
 const db = new Database(process.env.DB_LOCATION, { create: true });
 
 function parseMessage(content: string) {
@@ -46,6 +46,13 @@ client.on(Events.ClientReady, bot => {
     db.run(`CREATE TABLE IF NOT EXISTS exclude_person (
                     id INTEGER PRIMARY KEY,
                     user_id INTERGER
+                )`);
+
+    db.run(`CREATE TABLE IF NOT EXISTS announcements_reactions (
+                    id INTEGER PRIMARY KEY,
+                    msg_id INTERGER,
+                    user_id INTERGER,
+                    reaction TEXT
                 )`);
   } catch (e) {
     console.error(e);
@@ -156,6 +163,11 @@ client.on(Events.MessageDelete, async (msg) => {
         $msg_id: msg.id
     })
 
+    const deleteAnnouncementReactions = db.prepare(`DELETE FROM announcements_reactions WHERE msg_id = ($msg_id)`);
+    deleteAnnouncementReactions.run({
+        $msg_id: msg.id
+    })
+
     if (msg.attachments.size > 0) {
       const deleteAttachment = db.prepare(`DELETE FROM announcements_attachments WHERE msg_id = ($msg_id)`);
       deleteAttachment.run({
@@ -169,5 +181,41 @@ client.on(Events.MessageDelete, async (msg) => {
   }
 
 });
+
+client.on(Events.MessageReactionAdd, async (reaction, user) => {
+  if (!reaction.message.author) return;
+
+  if (user.bot) return;
+  if (reaction.message.channel.id !== process.env.ANNOUNCEMENT_CHANNEL) return;
+
+  try {
+    const insert = db.prepare(`INSERT INTO announcements_reactions (msg_id, user_id, reaction) VALUES (($msg_id), ($user_id), ($reaction))`);
+    insert.run({
+      $msg_id: reaction.message.id,
+      $user_id: user.id,
+      $reaction: reaction.emoji.toString()
+    })
+  } catch (e) {
+    console.error(e);
+  }
+})
+
+client.on(Events.MessageReactionRemove, async (reaction, user) => {
+  if (!reaction.message.author) return;
+
+  if (user.bot) return;
+  if (reaction.message.channel.id !== process.env.ANNOUNCEMENT_CHANNEL) return;
+
+  try {
+    const deleteReaction = db.prepare(`DELETE FROM announcements WHERE msg_id = ($msg_id) AND user_id = ($user_id) AND reaction = ($reaction)`);
+    deleteReaction.run({
+      $msg_id: reaction.message.id,
+      $user_id: user.id,
+      $reaction: reaction.emoji.toString()
+    })
+  } catch (e) {
+    console.error(e);
+  }
+})
 
 client.login(process.env.TOKEN);
