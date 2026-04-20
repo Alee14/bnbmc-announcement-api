@@ -1,0 +1,16 @@
+services:
+  bot:
+    image: bnbmc-announcement-bot
+    hostname: bot
+    restart: unless-stopped
+    volumes:
+      - ./database.db:/database.db
+      - ./.env:/bot/.env
+  web:
+    image: bnbmc-announcement-bot-api
+    hostname: api
+    restart: unless-stopped
+    volumes:
+      - ./database.db:/database.db
+    ports:
+      - "3000:3000"
