@@ -20,8 +20,6 @@ app.get('/attachments/:slug', (req, res) => {
     const query = db.prepare(`SELECT * FROM announcements_attachments WHERE msg_id = (?)`);
     const result = query.all(req.params.slug);
     res.send(result);
-  } else {
-    res.send('Unknown message id.');
   }
 });
 
@@ -30,8 +28,6 @@ app.get('/reactions/:slug', (req, res) => {
     const query = db.prepare(`SELECT * FROM announcements_reactions WHERE msg_id = (?)`);
     const result = query.all(req.params.slug);
     res.send(result);
-  } else {
-    res.send('Unknown message id.');
   }
 });
 
